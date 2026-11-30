@@ -35,14 +35,75 @@ st.write('This data is sourced from the U.S. Energy Information Administration (
 
 df = load_data(upload_file)
 
-st.write('This dataset has ', df.shape[0], 'columns and ', df.shape[1], ' rows,')
+st.write('This dataset has ', df.shape[0], 'columns and ', df.shape[1], ' rows.')
 st.write('Looking at the head of our data, we can see:')
 st.write((df.head()))
 
 st.write('We can observe the following columns:')
 st.dataframe(df.columns)
-st.write('Important to note for our columns containing our types of renewable energy, all measurements from this dataset were recorded in **trillion British Thermal Units (BTUs)**. For reference, 1 BTU is 1,055.06 joules.')
+st.write('It is important to note for our columns containing our types of renewable energy, all measurements from this dataset were recorded in **trillion British Thermal Units (BTUs)**. For reference, 1 BTU is 1,055.06 joules.')
 
 st.divider()
 st.title('Part 2: Exploratory Analysis')
 st.subheader('Part 2a: Data Cleaning')
+st.write('As you may have observed from reviewing the column names, there is a spelling error in the "Sector" section. Commercial is mispelled as "Commerical". To keep this dataset consistent, this category will be changed to read the correct spelling, Commercial.')
+st.code("df['Sector'] = df['Sector'].replace('Commerical', 'Commercial')")
+df['Sector'] = df['Sector'].replace('Commerical', 'Commercial')
+
+st.write(df['Sector'])
+
+st.write('A general overview of important factors to consider in our data.')
+st.write('Number of null values: ', df.isnull().sum().sum())
+st.write('Number of duplicate vales: ', df.duplicated().sum())
+st.write('Number of unique values by categories: ', df.nunique())
+
+
+st.divider()
+st.write('Since our dataset is measuring energy *output*, we should expect to have all positive numbers, since logically a renewable energy source cannot have negative energy consumption.')
+df_numbers = df.select_dtypes('number')
+negatives = (df_numbers < 0).sum()
+st.write(negatives)
+
+st.write('Any other category may raise a concern, but it is actually plausible to have a negative value for Hydroelectric power consumption. According to the EIA, some plants require energy to pump water uphill. Because of this, "pumped storage hydroplants have net negative electricity generation balances, meaning that they consume more energy than they store".')
+
+# Plan to use LLM here to discuss this negative value for later machine learning modeling
+
+st.divider()
+st.write('This dataset spans 51 years from 1973 to 2024. That means that we should have 3120 columns accounting for each Year -> Month -> Sector, but we only have 3060.')
+st.write('Observing the bottom portion of our dataset:')
+st.write(df.tail())
+st.write('We can see that the data for 2024 is incomplete, since it only accounts for up to January of that year. Because of this, the data from 2024 will be dropped, since we cannot properly analyze its seasonal changes if only one month of data is present')
+st.code("df = df[df['Year'] != 2024]")
+
+df = df[df['Year'] != 2024]
+
+st.write('To check that these values were dropped, we can once again look at the tail of our dataset:')
+st.write(df.tail())
+
+st.write('Similarly, I will also be dropping the Total Renewable Energy column. This is feasible for the scope of this project because this category does not represent new information. Instead, it combines all other renewable energy categories into one total amount. Since we will be examining individual energy consumption per renewable energy source, we do not need the total.')
+st.code("df = df.drop(columns=['Total Renewable Energy'])")
+
+df = df.drop(columns=['Total Renewable Energy'])
+st.write('To check that this column was dropped, we can look at the head of our dataset:')
+st.write(df.tail())
+
+st.divider()
+st.write('In the description of this dataset, 0 values are either "Not Available," "No Data Reported," or "Not Meaningful"')
+
+
+st.divider()
+# Outlier + anomoly detection to be implemented later
+
+
+st.subheader('Part 2b. Descriptive Statistics')
+df_descriptive_year = df.drop(columns=['Year'])
+df_descriptive = df_descriptive_year.drop(columns=['Month'])
+st.write(df_descriptive.describe())
+
+st.write('Mean Energy consumption by type across months:')
+st.write(df.groupby('Month')[['Hydroelectric Power', 'Geothermal Energy', 'Solar Energy', 'Wind Energy', 'Wood Energy', 'Waste Energy', 'Fuel Ethanol, Excluding Denaturant', 'Biomass Losses and Co-products', 'Biomass Energy', 'Renewable Diesel Fuel', 'Other Biofuels', 'Conventional Hydroelectric Power', 'Biodiesel']].mean())
+
+# Line graph here w/ that same data, just visualized! 
+
+st.divider()
+st.header('Part 3: Statistical Analysis & Hypothesis Testing')
