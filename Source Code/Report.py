@@ -4,9 +4,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+from scipy import stats
+
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-llm = ChatGoogleGenerativeAI(model = 'gemini-3.5-flash', temperature = 0.2)
+llm = ChatGoogleGenerativeAI(model = 'gemini-3.5-flash-lite', temperature = 0.2)
 
 st.title('AI-Assisted Data Science Report -  Exploring Seasonal Patterns in Renewable Energy Consumption')
 st.write('This Data Science Report seeks to explore seasonal patterns in renewable energy consumption in the United States from 1973 to 2023.')
@@ -69,6 +71,59 @@ st.write(negatives)
 st.write('Any other category may raise a concern, but it is actually plausible to have a negative value for Hydroelectric power consumption. According to the EIA, some plants require energy to pump water uphill. Because of this, "pumped storage hydroplants have net negative electricity generation balances, meaning that they consume more energy than they store".')
 
 # Plan to use LLM here to discuss this negative value for later machine learning modeling
+if upload_file is not None:
+    data = load_data(upload_file)
+
+    summary = f"""
+    Dataset shape: 
+    {data.shape}
+
+    Columns:
+    {data.dtypes}
+
+    Missing Values:
+    {data.isnull().sum()}
+
+    Basic statistics:
+    {data.describe(include='all').transpose()}
+
+    Negative values:
+    {negatives}
+    """
+
+st.write(data.describe(include='all').transpose())  
+
+if "overview" not in st.session_state:
+    st.session_state.overview = None
+
+if st.session_state.overview is None:
+
+    prompt = f"""
+    You are a data analyst.
+
+    Analyze the following dataset summary and negative value amounts and give a recommendation on what to do with negative values when doing machine learning.
+
+    Dataset:
+    {summary}
+
+    """
+    response = llm.invoke(prompt)
+
+    st.session_state.overview = response.content
+
+
+st.subheader("AI Analysis Overview")
+
+with st.expander('AI Discussion'):
+    st.write('Here I discussed with AI what do with my negative value in the context of later machine modeling steps. The response was:')
+    with st.chat_message("assistant"):
+        st.write('Recommendations for Machine Learning: Because there is only 1 negative value and the dataset is a complete time series, handle it based on your inspection and pipeline:')
+        st.write('A. Do Not Drop the Row - Even though 1 row is only 0.03 percent of the data, dropping it breaks the monthly sequence (613 months per sector). That causes problems for lag features, rolling averages, and time-series splits.')
+        st.write('B. Option 1: Clip to 0.0 (Recommended for Most ML Pipelines). If inspection shows a tiny rounding artifact (such as -0.001), a data-entry error, or a model/preprocessing step that requires non-negative values: Action: Replace the negative value with 0.0 (or interpolate between the previous and next month for that same Sector if it is a large obvious error). Why it works well here: Over half of Hydroelectric Power is already 0.0, so clipping 1 value to 0.0 has almost no effect on accuracy while avoiding math errors in log(x), sqrt(x), Box-Cox transforms, or non-negative models (such as Poisson/Gamma regression or Non-Negative Matrix Factorization). If Hydroelectric Power is used to predict Total Renewable Energy, check whether you need exact additivity. ')
+        st.write('C. Option 2: Keep It As-Is. If inspection shows a legitimate negative net value (such as pumped storage consumption or a net adjustment) and you want to keep the real-world accounting: Action: Leave the value unchanged. Pipeline adjustments needed: Works with tree-based models (XGBoost, LightGBM, Random Forest), Linear/Ridge/Lasso regression, and neural networks using StandardScaler or RobustScaler. Avoid log or Box-Cox transforms on Hydroelectric Power. To reduce skewness across all energy columns, use a Yeo-Johnson transform (which supports negative values and zero) or np.arcsinh(x) instead of np.log1p(x). ') 
+    with st.chat_message("user"):
+        st.write('With this information in mind, I plan to keep the value and not drop the row. I agree with the LLMs analysis that dropping the row will disrupt the dataset. As we discussed earlier, this data point could genuinely be valid. Since the listed Machine Learning Models work with leaving the value unchanged, I will most likely keep it.')
+
 
 st.divider()
 st.write('This dataset spans 51 years from 1973 to 2024. That means that we should have 3120 columns accounting for each Year -> Month -> Sector, but we only have 3060.')
@@ -98,6 +153,7 @@ plt.title('Number of Zeros by Renewable Energy Type')
 
 st.pyplot(plt.gcf())
 st.caption('Figure 1: Displays the number of zero values broken up by category. We can observe that our fuel categories (Biodiesel, Renewable Diesel, and other biofuels) have the highest number of zero values while Biomass and Wood Energy have the least number of zero values. This makes sense considering fuels as renewable energy started to be used commercially in the United States around the 1990s, as compared to more established renewable energy sources.')
+plt.clf()
 
 st.write('In the description of this dataset, 0 values are either "Not Available," "No Data Reported," or "Not Meaningful".')
 st.write('Since there is no reliable way to determine what a particular 0 value might mean, especially because of how renewable energy trends shift over time, I have chosen to retain 0 values in this dataset.')
@@ -105,8 +161,6 @@ st.write('This will help to make sure that legitimate values, whether they are n
 
 
 st.divider()
-# Outlier + anomoly detection to be implemented later
-
 
 st.subheader('Part 2b. Descriptive Statistics')
 df_descriptive_year = df.drop(columns=['Year'])
@@ -119,10 +173,62 @@ df_means = df.groupby(['Year', 'Month'])[renewable_types].sum()
 df_summation = df_means.groupby('Month')[renewable_types].mean()
 
 st.write(df_summation)
+x = df_summation.index
 
-# Line graph here w/ that same data, just visualized! 
+for col in renewable_types:
+    plt.plot(x, df_summation[col])
+    plt.title(f'Mean Energy consumption for {col} across months')
+    plt.xlabel('Month')
+    plt.ylabel('Energy consumption in trillion BTUs')
+    st.pyplot(plt.gcf())
+    plt.clf()
 
+st.subheader('Line Graph Analysis:')
+st.write('Looking at each of our line graphs displaying the Mean Energy consumption per renewable energy source across each month, we can observe:')
+st.write('Hydroelectric Power: We can observe a large dip from June to August before it picks up again. This makes sense, as Summer seasons may see more frequent dry spells and heat waves that limit the available hydropower.')
+st.write('Geothermal Energy: We can observe the largest dip at the beginning of the year, although datapoints in this graph stay relatively consistent around 5 -6, which makes sense considering Geothermal Energy is extracted from within the Earth and is therefore not entirely dependent on seasonal changes.')
+st.write('Solar Energy: We can observe that Solar Energy consumption has a curve that increases until mid-Summer months and then declines. This lines up with seasonal patterns in the United States, as the day is usually longer in the Summer months as compared to Winter.')
+st.write('Wind Energy: We can observe that Wind Energy consumption decreases around April and continues decreasing until August. This observation makes sense, since in the United States, Summer months usually see lighter winds.')
+st.write('Wood Energy: We can observe a dip from January to February that then rises and continues to fluctuate throughout the rest of the year. There is a notable increase in June.')
+st.write('Waste Energy: We can observe a similar pattern to Wood Energy in Waste energy, where there is a decrease in February that then rises and fluctuates for the rest of the year.')
+st.write('Fuel Ethanol: We can observe that Fuel Ethanol seems to increase throughout the year (although the graph only scales from 31 to 37) with occasional dips.')
+st.write('Biomass Losses and Co-Products: We can observe that Biomass Losses and Co-Products heavily fluctuates throughout the year. ')
+st.write('Biomass Energy: We can observe multiple fluctuations in this graph, which match up with how Biomass Energy usage may fluctuate throughout the year, instead of on a fixed pattern.')
+st.write('Renewable Diesel Fuel: We can observe that there is a steady rise until June, where there is a small dip until July that eventually rises again. These small fluctuations are normal in renewable diesel fuel consumption.')
+st.write('Other Biofuels: We can observe that, while the scale of this graph is not particularly large, there is an increase throughout the year, with a few small dips/plateus from August to October as fall begins.')
+st.write('Conventional Hydroelectric Power: We can observe a similar pattern to what we saw for Hydroelectric power, with a large dip beginning in June through August before it picks up again.')
+st.write('Biodiesel: We can observe that Biodiesel usage begins increasing in January and keeps increasing throughout the year.')
 
+st.write('These are preliminary findings based on the graphs. We will further analyse these seasonal patterns through Hypothesis Testing.')
 
 st.divider()
 st.header('Part 3: Statistical Analysis & Hypothesis Testing')
+if "analysis" not in st.session_state:
+    st.session_state.analysis = None
+
+if st.session_state.analysis is None:
+
+    prompt = f"""
+    You are an expert data analyst and statistician.
+
+    Analyze the following dataset and make recommendations on what type of Hypothesis testing should be used. The Research Question is Do different types of renewable energy have seasonal patterns in their energy consumption?
+
+    Dataset:
+    {summary}
+    """
+    response = llm.invoke(prompt)
+
+    st.session_state.analysis = response.content
+
+
+st.subheader("AI Analysis Overview")
+
+with st.expander('AI Discussion'):
+    st.write('For my Statistical Analysis & Hypothesis Testing step I asked AI what type of hypothesis testing I should consider. The response was:')
+    with st.chat_message("assistant"):
+        st.write('Recommended Hypothesis Testing Approach')
+        st.write('To test whether different types of renewable energy exhibit seasonal patterns, evaluate whether energy consumption differs significantly across months or seasons (such as Spring, Summer, Autumn, and Winter). Because energy data is typically non-normal, heavily skewed, and exhibits temporal autocorrelation (time-series dependence over time), a tiered testing approach is recommended.')
+        st.write('Approach A: Non-Parametric ANOVA (Best for Skewed Energy Data: Variables such as solar, wind, and biofuels often have non-normal distributions and contain many zeros, meaning standard parametric ANOVA may violate model assumptions. Test: Kruskal-Wallis $H$-test (one-way ANOVA on ranks). Null Hypothesis ($H_0$): The distribution of energy consumption is the same across all 12 months (no seasonal pattern). Alternative Hypothesis ($H_1$): At least one month has a significantly different distribution of energy consumption. Post-Hoc Test: If the Kruskal-Wallis test is significant, follow up with Dunn’s Test using a Bonferroni correction to identify which specific months differ from one another.')
+        st.write('Approach B: Repeated Measures & Time-Series Decomposition (Best for Trend + Seasonality): Use this approach when accounting for multi-year time-series data (such as 1985 to 2024) where long-term growth trends and repeated yearly observations matter. Repeated Measures Tests: Use Repeated Measures ANOVA if the data can be normalized via transformation (such as $\log(x + 1)$), or use the Friedman Test as a non-parametric alternative for repeated measures across time blocks. Time-Series Modeling: Instead of relying solely on a cross-sectional test, apply Seasonal-Trend Decomposition using LOESS (STL) or fit a SARIMAX (Seasonal Autoregressive Integrated Moving-Average) model. You can then evaluate the seasonal component using periodograms, seasonal term significance in SARIMAX, or ANOVA on the extracted seasonal indices.')
+    with st.chat_message('user'):
+        st.write('')
