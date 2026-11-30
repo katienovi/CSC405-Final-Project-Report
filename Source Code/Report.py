@@ -24,7 +24,7 @@ upload_file = st.file_uploader(
 )
 
 st.title('Part 1: Dataset overview')
-st.write('Renewable Energy interests, especially in the United States, have been in the public spotlight for much of the late 20th and 21st centuries. The Clear Air Act (CAA) of 1970 set in place some of the first regulatory laws regarding air emissions in the United States, and as result the US has seen increased use of energy sources such as renewable energy and natural gases in an effort to curb widespread air pollution.')
+st.write('Renewable Energy interests, especially in the United States, have been in the public spotlight for much of the late 20th and 21st centuries. The Clean Air Act (CAA) of 1970 set in place some of the first regulatory laws regarding air emissions in the United States, and as result the US has seen increased use of energy sources such as renewable energy and natural gases in an effort to curb widespread air pollution.')
 st.write('According to the EPA, recent data, alongside forecasts, suggest that electricity demands will increase in the coming decades. It is important, then, that we examine how renewable energy sources may factor into this demand, alongside how this demand fluctuates throughout the year.')
 st.write("**Research Question:** Do different types of renewable energy have seasonal patterns in their energy consumption?")
 
@@ -35,18 +35,18 @@ st.write('This data is sourced from the U.S. Energy Information Administration (
 
 df = load_data(upload_file)
 
-st.write('This dataset has ', df.shape[0], 'columns and ', df.shape[1], ' rows.')
+st.write('This dataset has ', df.shape[0], 'rows and ', df.shape[1], ' columns.')
 st.write('Looking at the head of our data, we can see:')
 st.write((df.head()))
 
-st.write('We can observe the following columns:')
+st.write('We can observe the following rows:')
 st.dataframe(df.columns)
-st.write('It is important to note for our columns containing our types of renewable energy, all measurements from this dataset were recorded in **trillion British Thermal Units (BTUs)**. For reference, 1 BTU is 1,055.06 joules.')
+st.write('It is important to note for our rows containing our types of renewable energy, all measurements from this dataset were recorded in **trillion British Thermal Units (BTUs)**. For reference, 1 BTU is 1,055.06 joules.')
 
 st.divider()
 st.title('Part 2: Exploratory Analysis')
 st.subheader('Part 2a: Data Cleaning')
-st.write('As you may have observed from reviewing the column names, there is a spelling error in the "Sector" section. Commercial is mispelled as "Commerical". To keep this dataset consistent, this category will be changed to read the correct spelling, Commercial.')
+st.write('As you may have observed from reviewing the row names, there is a spelling error in the "Sector" section. Commercial is mispelled as "Commerical". To keep this dataset consistent, this category will be changed to read the correct spelling, Commercial.')
 st.code("df['Sector'] = df['Sector'].replace('Commerical', 'Commercial')")
 df['Sector'] = df['Sector'].replace('Commerical', 'Commercial')
 
@@ -54,7 +54,7 @@ st.write(df['Sector'])
 
 st.write('A general overview of important factors to consider in our data.')
 st.write('Number of null values: ', df.isnull().sum().sum())
-st.write('Number of duplicate vales: ', df.duplicated().sum())
+st.write('Number of duplicate values: ', df.duplicated().sum())
 st.write('Number of unique values by categories: ', df.nunique())
 
 
