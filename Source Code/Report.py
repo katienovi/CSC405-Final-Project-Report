@@ -5,6 +5,9 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from scipy import stats
+from scipy.stats import f_oneway
+import numpy as np
+ 
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -123,7 +126,7 @@ with st.expander('AI Discussion'):
         st.write('C. Option 2: Keep It As-Is. If inspection shows a legitimate negative net value (such as pumped storage consumption or a net adjustment) and you want to keep the real-world accounting: Action: Leave the value unchanged. Pipeline adjustments needed: Works with tree-based models (XGBoost, LightGBM, Random Forest), Linear/Ridge/Lasso regression, and neural networks using StandardScaler or RobustScaler. Avoid log or Box-Cox transforms on Hydroelectric Power. To reduce skewness across all energy columns, use a Yeo-Johnson transform (which supports negative values and zero) or np.arcsinh(x) instead of np.log1p(x). ') 
     with st.chat_message("user"):
         st.write('With this information in mind, I plan to keep the value and not drop the row. I agree with the LLMs analysis that dropping the row will disrupt the dataset. As we discussed earlier, this data point could genuinely be valid. Since the listed Machine Learning Models work with leaving the value unchanged, I will most likely keep it.')
-
+        st.write('Decision: Tentatively Accept')
 
 st.divider()
 st.write('This dataset spans 51 years from 1973 to 2024. That means that we should have 3120 columns accounting for each Year -> Month -> Sector, but we only have 3060.')
@@ -231,4 +234,126 @@ with st.expander('AI Discussion'):
         st.write('Approach A: Non-Parametric ANOVA (Best for Skewed Energy Data: Variables such as solar, wind, and biofuels often have non-normal distributions and contain many zeros, meaning standard parametric ANOVA may violate model assumptions. Test: Kruskal-Wallis $H$-test (one-way ANOVA on ranks). Null Hypothesis ($H_0$): The distribution of energy consumption is the same across all 12 months (no seasonal pattern). Alternative Hypothesis ($H_1$): At least one month has a significantly different distribution of energy consumption. Post-Hoc Test: If the Kruskal-Wallis test is significant, follow up with Dunn’s Test using a Bonferroni correction to identify which specific months differ from one another.')
         st.write('Approach B: Repeated Measures & Time-Series Decomposition (Best for Trend + Seasonality): Use this approach when accounting for multi-year time-series data (such as 1985 to 2024) where long-term growth trends and repeated yearly observations matter. Repeated Measures Tests: Use Repeated Measures ANOVA if the data can be normalized via transformation (such as $\log(x + 1)$), or use the Friedman Test as a non-parametric alternative for repeated measures across time blocks. Time-Series Modeling: Instead of relying solely on a cross-sectional test, apply Seasonal-Trend Decomposition using LOESS (STL) or fit a SARIMAX (Seasonal Autoregressive Integrated Moving-Average) model. You can then evaluate the seasonal component using periodograms, seasonal term significance in SARIMAX, or ANOVA on the extracted seasonal indices.')
     with st.chat_message('user'):
-        st.write('')
+        st.write('I agree with the LLMs recommendation to use ANOVA testing here, although I will not be using the Friedman Test or Time-Series Modeling, since that is above the scope of my knowledge and the scope of this class. I will instead be using one-way ANOVA testing. This decision makes sense here because we are comparing a hypothesis concerning 12 groups. It is important to acknowledge though that our ANOVA analysis may be limited because our observations, especially considering there may be similarities between months in different years, are not necessarily independent. That being said, I still believe for the scope of this class and for my data that ANOVA will be effective.')
+        st.write('Decision: Modified')
+
+st.write('I will be using ANOVA testing to further analysis my research question and observe if my types of renewable energy do in fact have seasonal trends.')
+st.write('Null Hypothesis: Energy consumption is consistent across all 12 months, and there is no link to seasonal patterns in energy consumption.')
+st.write('Alternate Hypothesis: Energy consumption is not consistent across all 12 months. There is at least 1 month where there is a statistically signficant difference in energy consumption.')
+
+if "anova" not in st.session_state:
+    st.session_state.anova = None
+
+if st.session_state.anova is None:
+
+    prompt = f"""
+    You are an expert data analyst and python coder, with a speciality in statistical analysis.
+
+    Using the provided dataset and columns to write executable python code to run ANOVA testing for each renewable energy source type.
+
+    Requirements:
+    - Ignore 'Total Renewable Energy'
+    - Aggregate monthly values appropriately.
+    - Only return back Python code. Do not give unneccessary comments.
+    - Do not hallucinate rows or columns that are not present.
+
+    Dataset:
+    {summary}
+
+    Renewable energy columns:
+    {renewable_types}
+    """
+    response = llm.invoke(prompt)
+
+    st.session_state.anova = response.content
+
+with st.expander('A quick note on my ANOVA testing'):
+    with st.chat_message('User'):
+        st.write('For the following ANOVA tests, I used my gemini LLM to generate code. I reviewed the code before implementing, and decided later to add another ANOVA test for more recent years (2015 to 2023) to account for new rises in renewable energy sources. I also slightly modified the code by removing unnecessary comment lines and adding a column in the final ANOVA table to quickly show which categories were significant')
+        st.write('Decision: Modified')
+
+st.write('For ANOVA testing, I will be using a significance level of 0.05.')
+
+st.subheader('ANOVA results across 1973 to 2023')
+monthly_data = (
+    df.groupby(['Year', 'Month'])[renewable_types]
+    .sum()
+    .reset_index()
+)
+
+
+anova_results = {}
+
+for source in renewable_types:
+
+
+    groups = [
+        group[source].values
+        for name, group in monthly_data.groupby('Month')
+    ]
+
+    f_stat, p_val = f_oneway(*groups)
+
+    anova_results[source] = {
+        'F-statistic': f_stat,
+        'p-value': p_val,
+        'Significant': p_val < 0.05
+    }
+
+anova_df = pd.DataFrame(anova_results).T
+
+st.write(anova_df)
+st.write('Looking at our p-values, we can see that only hydroelectric power, wood energy, and conventional hydroelectric power are statistically significant. While our statistically significant renewable energy types do make sense when looking back at our graphs, there are also notable renewable energy types that are not present that we might expect to be.')
+st.write('Namely: Solar and Wind Energy. These are two renewable energy sources that we would expect to fluctuate seasonally. To answer why these values might not be statistically significant in our ANOVA, we need to discuss their use in the United States.')
+st.write('Both Solar energy and Wind Energy (alongside other forms of renewable energy in the United States) did not see widespread adoption in the United States until around 2010. When averaging with a dataset spanning from 1973 to 2023, we may not be able to see these trends easily.')
+st.write('Because of this, we will be conducting another ANOVA test from 2015 to 2023 to account for shifts in renewable energy interests. It is important to note though that doing this will shrink our sample size.')
+
+
+st.subheader('ANOVA results from 2015 to 2023')
+recent_df = df[df['Year'].between(2015, 2023)]
+
+
+recent_monthly_data = (
+    recent_df.groupby(['Year', 'Month'])[renewable_types]
+    .sum()
+    .reset_index()
+)
+
+recent_anova_results = {}
+
+for source in renewable_types:
+
+
+    groups = [
+        group[source].values
+        for _, group in recent_monthly_data.groupby('Month')
+    ]
+
+    f_stat, p_val = stats.f_oneway(*groups)
+
+
+    recent_anova_results[source] = {
+        'F-statistic': f_stat,
+        'p-value': p_val,
+        'Significant': p_val < 0.05
+    }
+
+
+recent_anova_df = pd.DataFrame(recent_anova_results).T
+
+st.write(recent_anova_df)
+st.write('With this ANOVA table, we can see that Hydroelectric power, Geothermal Energy, Solar Energy, Fuel Ethanol, Biomass Losses, Conventional Hydroelectric power, and biodiesel are now statistically significant.')
+st.write('Important Differences:')
+st.write('Solar energy is now statistically significant, meaning there is a seasonal difference. This makes sense considering that solar energy became more popular closer to the 2010s. As the Solar Energy Industries Association points out, solar costs fell to a historic low in the 2010s, making it more accessible for different sectors to begin using it more widely.')
+st.write('Wood energy is no longer statistically significant. This also makes sense considering historical patterns! According to estimates by Our World in Data, wood and other traditional biofuels in 2023 were only 6 percent of global primary energy consumption. When we compare this to the 1800s when these same resources accounted for 98 percent of global primary energy consumption, we can see why this value may have swapped in recent years.')
+st.write('Wind energy is still not statistically significant, although it is very close to becoming statistically significant at a p-value of 0.0521. This could once again be because of later rises in interest in Wind Energy not being able to be seen in this particular dataset because of a rise in interest in both the early and late 2010s, or there could simply not be a seasonal pattern.')
+
+st.header('Machine Learning')
+st.header('For my 2 Machine Learning Models I will be using Linear Regression and Random Forest.')
+
+st.subheader('Linear Regression')
+
+
+
+
+st.subheader('Random Forest')
