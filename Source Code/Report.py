@@ -97,8 +97,7 @@ plt.barh(zero_rows.index, zero_rows.values)
 plt.title('Number of Zeros by Renewable Energy Type')
 
 st.pyplot(plt.gcf())
-
-
+st.caption('Figure 1: Displays the number of zero values broken up by category. We can observe that our fuel categories (Biodiesel, Renewable Diesel, and other biofuels) have the highest number of zero values while Biomass and Wood Energy have the least number of zero values. This makes sense considering fuels as renewable energy started to be used commercially in the United States around the 1990s, as compared to more established renewable energy sources.')
 
 st.write('In the description of this dataset, 0 values are either "Not Available," "No Data Reported," or "Not Meaningful".')
 st.write('Since there is no reliable way to determine what a particular 0 value might mean, especially because of how renewable energy trends shift over time, I have chosen to retain 0 values in this dataset.')
