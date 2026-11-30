@@ -35,6 +35,8 @@ st.write('This data is sourced from the U.S. Energy Information Administration (
 
 df = load_data(upload_file)
 
+renewable_types = ['Hydroelectric Power', 'Geothermal Energy', 'Solar Energy', 'Wind Energy', 'Wood Energy', 'Waste Energy', 'Fuel Ethanol, Excluding Denaturant', 'Biomass Losses and Co-products', 'Biomass Energy', 'Renewable Diesel Fuel', 'Other Biofuels', 'Conventional Hydroelectric Power', 'Biodiesel']
+
 st.write('This dataset has ', df.shape[0], 'rows and ', df.shape[1], ' columns.')
 st.write('Looking at the head of our data, we can see:')
 st.write((df.head()))
@@ -101,7 +103,10 @@ df_descriptive = df_descriptive_year.drop(columns=['Month'])
 st.write(df_descriptive.describe())
 
 st.write('Mean Energy consumption by type across months:')
-st.write(df.groupby('Month')[['Hydroelectric Power', 'Geothermal Energy', 'Solar Energy', 'Wind Energy', 'Wood Energy', 'Waste Energy', 'Fuel Ethanol, Excluding Denaturant', 'Biomass Losses and Co-products', 'Biomass Energy', 'Renewable Diesel Fuel', 'Other Biofuels', 'Conventional Hydroelectric Power', 'Biodiesel']].mean())
+
+df_means = df.groupby(['Year', 'Month'])[renewable_types].sum()
+
+st.write(df_means.groupby('Month')[renewable_types].mean())
 
 # Line graph here w/ that same data, just visualized! 
 
