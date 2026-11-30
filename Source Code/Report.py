@@ -90,7 +90,19 @@ st.write('To check that this column was dropped, we can look at the head of our 
 st.write(df.tail())
 
 st.divider()
-st.write('In the description of this dataset, 0 values are either "Not Available," "No Data Reported," or "Not Meaningful"')
+zero_rows = (df[renewable_types] == 0).sum()
+st.write('Number of zero values:', zero_rows.sum())
+
+plt.barh(zero_rows.index, zero_rows.values)
+plt.title('Number of Zeros by Renewable Energy Type')
+
+st.pyplot(plt.gcf())
+
+
+
+st.write('In the description of this dataset, 0 values are either "Not Available," "No Data Reported," or "Not Meaningful".')
+st.write('Since there is no reliable way to determine what a particular 0 value might mean, especially because of how renewable energy trends shift over time, I have chosen to retain 0 values in this dataset.')
+st.write('This will help to make sure that legitimate values, whether they are not meaningful or represent an actual recorded amount, are not changed unnecessarily. It is important to consider further along in this project though how these 0 values may influence our calculations, and care will be given to discussing these impacts later on in individual sections.')
 
 
 st.divider()
@@ -105,10 +117,13 @@ st.write(df_descriptive.describe())
 st.write('Mean Energy consumption by type across months:')
 
 df_means = df.groupby(['Year', 'Month'])[renewable_types].sum()
+df_summation = df_means.groupby('Month')[renewable_types].mean()
 
-st.write(df_means.groupby('Month')[renewable_types].mean())
+st.write(df_summation)
 
 # Line graph here w/ that same data, just visualized! 
+
+
 
 st.divider()
 st.header('Part 3: Statistical Analysis & Hypothesis Testing')
