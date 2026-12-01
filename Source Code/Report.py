@@ -7,6 +7,14 @@ import seaborn as sns
 from scipy import stats
 from scipy.stats import f_oneway
 import numpy as np
+
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error, r2_score
+
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
  
 
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -46,7 +54,7 @@ st.write('This dataset has ', df.shape[0], 'rows and ', df.shape[1], ' columns.'
 st.write('Looking at the head of our data, we can see:')
 st.write((df.head()))
 
-st.write('We can observe the following rows:')
+st.write('We can observe the following columns:')
 st.dataframe(df.columns)
 st.write('It is important to note for our rows containing our types of renewable energy, all measurements from this dataset were recorded in **trillion British Thermal Units (BTUs)**. For reference, 1 BTU is 1,055.06 joules.')
 
@@ -73,7 +81,6 @@ st.write(negatives)
 
 st.write('Any other category may raise a concern, but it is actually plausible to have a negative value for Hydroelectric power consumption. According to the EIA, some plants require energy to pump water uphill. Because of this, "pumped storage hydroplants have net negative electricity generation balances, meaning that they consume more energy than they store".')
 
-# Plan to use LLM here to discuss this negative value for later machine learning modeling
 if upload_file is not None:
     data = load_data(upload_file)
 
@@ -234,7 +241,7 @@ with st.expander('AI Discussion'):
         st.write('Approach A: Non-Parametric ANOVA (Best for Skewed Energy Data: Variables such as solar, wind, and biofuels often have non-normal distributions and contain many zeros, meaning standard parametric ANOVA may violate model assumptions. Test: Kruskal-Wallis $H$-test (one-way ANOVA on ranks). Null Hypothesis ($H_0$): The distribution of energy consumption is the same across all 12 months (no seasonal pattern). Alternative Hypothesis ($H_1$): At least one month has a significantly different distribution of energy consumption. Post-Hoc Test: If the Kruskal-Wallis test is significant, follow up with Dunn’s Test using a Bonferroni correction to identify which specific months differ from one another.')
         st.write('Approach B: Repeated Measures & Time-Series Decomposition (Best for Trend + Seasonality): Use this approach when accounting for multi-year time-series data (such as 1985 to 2024) where long-term growth trends and repeated yearly observations matter. Repeated Measures Tests: Use Repeated Measures ANOVA if the data can be normalized via transformation (such as $\log(x + 1)$), or use the Friedman Test as a non-parametric alternative for repeated measures across time blocks. Time-Series Modeling: Instead of relying solely on a cross-sectional test, apply Seasonal-Trend Decomposition using LOESS (STL) or fit a SARIMAX (Seasonal Autoregressive Integrated Moving-Average) model. You can then evaluate the seasonal component using periodograms, seasonal term significance in SARIMAX, or ANOVA on the extracted seasonal indices.')
     with st.chat_message('user'):
-        st.write('I agree with the LLMs recommendation to use ANOVA testing here, although I will not be using the Friedman Test or Time-Series Modeling, since that is above the scope of my knowledge and the scope of this class. I will instead be using one-way ANOVA testing. This decision makes sense here because we are comparing a hypothesis concerning 12 groups. It is important to acknowledge though that our ANOVA analysis may be limited because our observations, especially considering there may be similarities between months in different years, are not necessarily independent. That being said, I still believe for the scope of this class and for my data that ANOVA will be effective.')
+        st.write('I agree with the LLMs recommendation to use ANOVA testing here, although I will not be using the Friedman Test or Time-Series Modeling, since that is above the scope of my knowledge and the scope of this class. I will instead be using one-way ANOVA testing. This decision makes sense here because we are comparing a hypothesis concerning 13 groups. It is important to acknowledge though that our ANOVA analysis may be limited because our observations, especially considering there may be similarities between months in different years, are not necessarily independent. That being said, I still believe for the scope of this class and for my data that ANOVA will be effective.')
         st.write('Decision: Modified')
 
 st.write('I will be using ANOVA testing to further analysis my research question and observe if my types of renewable energy do in fact have seasonal trends.')
@@ -348,12 +355,209 @@ st.write('Solar energy is now statistically significant, meaning there is a seas
 st.write('Wood energy is no longer statistically significant. This also makes sense considering historical patterns! According to estimates by Our World in Data, wood and other traditional biofuels in 2023 were only 6 percent of global primary energy consumption. When we compare this to the 1800s when these same resources accounted for 98 percent of global primary energy consumption, we can see why this value may have swapped in recent years.')
 st.write('Wind energy is still not statistically significant, although it is very close to becoming statistically significant at a p-value of 0.0521. This could once again be because of later rises in interest in Wind Energy not being able to be seen in this particular dataset because of a rise in interest in both the early and late 2010s, or there could simply not be a seasonal pattern.')
 
+st.divider()
 st.header('Machine Learning')
-st.header('For my 2 Machine Learning Models I will be using Linear Regression and Random Forest.')
+st.write('For my 2 Machine Learning Models I will be using Linear Regression and Random Forest.')
 
 st.subheader('Linear Regression')
 
+if "regression" not in st.session_state:
+    st.session_state.regression = None
+
+if st.session_state.regression is None:
+
+    prompt = f"""
+    You are an expert data analyst and python coder, with a speciality in statistical analysis and machine learning.
+
+    Using the provided dataset and columns write executable python code to implement Linear Regression. Keep in mind that the research question this project seeks to answer is Do different types of renewable energy have seasonal patterns in their energy consumption? 
+
+    Requirements:
+    - Ignore 'Total Renewable Energy'
+    - Aggregate monthly values appropriately.
+    - Only return back Python code. Do not give unneccessary comments.
+    - Do not hallucinate rows or columns that are not present.
+
+    Dataset:
+    {summary}
+
+    Renewable energy columns:
+    {renewable_types}
+    """
+    response = llm.invoke(prompt)
+
+    st.session_state.regression = response.content
+
+with st.expander('A quick note on my Linear Regression Machine Learning Model'):
+    with st.chat_message('User'):
+        st.write('For my Linear Regression model, I used my gemini LLM to generate runnable code. I reviewed the code and modified it slightly to display a table instead of individual results for easier viewing. I also ended up deciding to not drop year, since trends and shifts in renewable energy consumption are important to acknowledge.')
+        st.write('Decision: Modified')
+
+
+monthly_encoded = pd.get_dummies(
+    monthly_data,
+    columns=['Month'],
+    drop_first=True
+)
+
+
+results = {}
+
+
+for energy in renewable_types:
+
+    X = monthly_encoded.drop(columns= renewable_types)
+
+    y = monthly_encoded[energy]
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.2,
+        random_state=42
+    )
+
+    model = LinearRegression()
+
+    model.fit(X_train, y_train)
+
+    y_pred = model.predict(X_test)
+
+    r2 = r2_score(y_test, y_pred)
+    mse = mean_squared_error(y_test, y_pred)
+
+    results[energy] = {
+        'R2_Score': r2,
+        'MSE': mse,
+        'Coefficients': dict(zip(X.columns, model.coef_))
+    }
+
+
+results_df = pd.DataFrame(results).T
+
+st.subheader('Linear Regression Results')
+
+st.dataframe(
+    results_df[['R2_Score', 'MSE']],
+    use_container_width=True
+)
+
+st.subheader('Linear Regression R2 Score')
+
+
+plt.bar(results_df.index,results_df['R2_Score']
+)
+
+plt.title('Linear Regression Model Performance')
+plt.ylabel('R2 Score')
+
+plt.xticks(rotation=90)
+
+st.pyplot(plt.gcf())
+plt.clf()
+
+st.write('From our model and graph, we can see that Geothermal energy, Fuel Ethanol, Biomass Loss and Co-Products, and Biomass Energy are all above 0.8 or close (80%), meaning that a majority of our test value variance could be explained by the prediction baseline.')
+st.write('Solar Energy, Wind Energy, Waste Energy, Conventional Hydroelectric Power, and Biodiesel are all above 0.5 or close (50%), meaning that around half of our model was able to successfully fit the data. This makes sense considering heavy shifts over time in renewable energy trends, especially with Wind and Solar Energy.')
+st.write('Hydroelectric Power, Renewable Diesel Fuel, and Other Biofuels are all under 0.3 or close (30%), meaning that our model was not able to successfully fit a majority of the data.')
+st.write('Wood Energy was a negative value, meaning it performed worse than expected under our baseline model.')
+
+st.subheader('Mean Squared Error')
+
+
+plt.bar(results_df.index, results_df['MSE'])
+
+plt.title('Linear Regression Prediction Error')
+plt.ylabel('Mean Squared Error')
+
+plt.xticks(rotation=90)
+
+st.pyplot(plt.gcf())
+plt.clf()
+
+st.write('From our model and graph, we can see that there is a large variation in MSE, ranging from 0 to 800. This makes sense, especially when considering the largest value, Biomass energy. Biomass energy includes wood and biofuel, among other things, so we can expect to see a larger value here.')
+st.write('Considering our dataset, we should be cautious when observing our MSE values because of the above stated reason. There may be different levels of consumption.')
 
 
 
 st.subheader('Random Forest')
+
+if "forest" not in st.session_state:
+    st.session_state.forest = None
+
+if st.session_state.forest is None:
+
+    prompt = f"""
+    You are an expert data analyst and python coder, with a speciality in statistical analysis and machine learning.
+
+    Using the provided dataset and columns write executable python code to implement a Random Forest machine learning model. Keep in mind that the research question this project seeks to answer is Do different types of renewable energy have seasonal patterns in their energy consumption? 
+
+    Requirements:
+    - Ignore 'Total Renewable Energy'
+    - Aggregate monthly values appropriately.
+    - Only return back Python code. Do not give unneccessary comments.
+    - Do not hallucinate rows or columns that are not present.
+
+    Dataset:
+    {summary}
+
+    Renewable energy columns:
+    {renewable_types}
+    """
+    response = llm.invoke(prompt)
+
+    st.session_state.forest = response.content
+
+
+with st.expander('A quick note on my Random Forest Machine Learning Model'):
+    with st.chat_message('User'):
+        st.write('Similar to my Linear Regression model, I used my gemini LLM to generate runnable code. I reviewed the code and changed n_estimators from 100 to 300, in order to improve accuracy.')
+        st.write('Decision: Modified')
+
+def get_season(month):
+
+    if month in [12, 1, 2]:
+        return 'Winter'
+
+    elif month in [3, 4, 5]:
+        return 'Spring'
+
+    elif month in [6, 7, 8]:
+        return 'Summer'
+
+    else:
+        return 'Fall'
+
+
+monthly_data['Season'] = monthly_data['Month'].apply(get_season)
+
+
+X = monthly_data[renewable_types]
+y = monthly_data['Season']
+
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+
+rf_model = RandomForestClassifier(
+    n_estimators=300,
+    random_state=42
+)
+
+rf_model.fit(X_train, y_train)
+
+
+y_pred = rf_model.predict(X_test)
+
+st.write((classification_report(y_test, y_pred)))
+
+st.write('This Random Forest model helps us to understand whether or not we can successfully predict renewable energy consumption data based on the season. In the context of our research question, using Random Forest in this way helps us to understand whether or not the provided data values in our dataset from the U.S. Energy Information Administration (EIA) would allow our Machine Learning model to accurately predict what energy consumption values fall under which months.')
+st.write('You may consider it like this: If our model observes that higher Solar Energy consumption can be found in the Summer months, it will then predict in our model that these higher values are directly associated with Summer.')
+
+st.write('From our Random Forest model, it performed with an accuracy of 67%. This means that it was able to successfully predict the energy consumption value 67 out of 100 times based on season.')
+st.write('Fall had the highest precision at 87%, while Spring had the lowest precision value of 53%, showing that our model was better at pretending Fall trends than Spring trends.')
+st.write('Winter had the highest recall at 77%, meaning it was able to identify 77 percent of its observations correctly. Spring and Summer both had the lowest recall at 57%.')
+st.write('**Conclusion:** Our Random Forest model showed an accuracy of 67%. This means that our model was able to classify 67 percent of energy consumption data points based on their season. This suggests that our model can contain information about identifying renewable energy consumption values through seasons, although it is important to ackowledge that this is not the only possiblity.')
