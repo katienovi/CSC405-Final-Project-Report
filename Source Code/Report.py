@@ -102,8 +102,6 @@ if upload_file is not None:
         {negatives}
         """
 
-    st.write(data.describe(include='all').transpose())  
-
     if "overview" not in st.session_state:
         st.session_state.overview = None
 
@@ -173,7 +171,7 @@ if upload_file is not None:
 
     st.write('In the description of this dataset, 0 values are either "Not Available," "No Data Reported," or "Not Meaningful".')
     st.write('Since there is no reliable way to determine what a particular 0 value might mean, especially because of how renewable energy trends shift over time, I have chosen to retain 0 values in this dataset.')
-    st.write('This will help to make sure that legitimate values, whether they are not meaningful or represent an actual recorded amount, are not changed unnecessarily. It is important to consider further along in this project though how these 0 values may influence our calculations, and care will be given to discussing these impacts later on in individual sections.')
+    st.write('This will help to make sure that legitimate values, whether they are not meaningful or represent an actual recorded amount, are not changed unnecessarily. It is important to consider further along in this project though how these 0 values may influence our calculations.')
 
 
     st.divider()
@@ -202,7 +200,7 @@ if upload_file is not None:
     st.subheader('Line Graph Analysis:')
     st.write('Looking at each of our line graphs displaying the Mean Energy consumption per renewable energy source across each month, we can observe:')
     st.write('Hydroelectric Power: We can observe a large dip from June to August before it picks up again. This makes sense, as Summer seasons may see more frequent dry spells and heat waves that limit the available hydropower.')
-    st.write('Geothermal Energy: We can observe the largest dip at the beginning of the year, although datapoints in this graph stay relatively consistent around 5 -6, which makes sense considering Geothermal Energy is extracted from within the Earth and is therefore not entirely dependent on seasonal changes.')
+    st.write('Geothermal Energy: We can observe the largest dip at the beginning of the year, although datapoints in this graph stay relatively consistent around 5-6, which makes sense considering Geothermal Energy is extracted from within the Earth and is therefore not entirely dependent on seasonal changes.')
     st.write('Solar Energy: We can observe that Solar Energy consumption has a curve that increases until mid-Summer months and then declines. This lines up with seasonal patterns in the United States, as the day is usually longer in the Summer months as compared to Winter.')
     st.write('Wind Energy: We can observe that Wind Energy consumption decreases around April and continues decreasing until August. This observation makes sense, since in the United States, Summer months usually see lighter winds.')
     st.write('Wood Energy: We can observe a dip from January to February that then rises and continues to fluctuate throughout the rest of the year. There is a notable increase in June.')
@@ -250,7 +248,7 @@ if upload_file is not None:
             st.write('I agree with the LLMs recommendation to use ANOVA testing here, although I will not be using the Friedman Test or Time-Series Modeling, since that is above the scope of my knowledge and the scope of this class. I will instead be using one-way ANOVA testing. This decision makes sense here because we are comparing a hypothesis concerning 13 groups. It is important to acknowledge though that our ANOVA analysis may be limited because our observations, especially considering there may be similarities between months in different years, are not necessarily independent. That being said, I still believe for the scope of this class and for my data that ANOVA will be effective.')
             st.write('Decision: Modified')
 
-    st.write('I will be using ANOVA testing to further analysis my research question and observe if my types of renewable energy do in fact have seasonal trends.')
+    st.write('I will be using ANOVA testing to further analyze my research question and observe if different types of renewable energy do in fact have seasonal trends.')
     st.write('Null Hypothesis: Energy consumption is consistent across all 12 months, and there is no link to seasonal patterns in energy consumption.')
     st.write('Alternate Hypothesis: Energy consumption is not consistent across all 12 months. There is at least 1 month where there is a statistically signficant difference in energy consumption.')
 
@@ -316,7 +314,7 @@ if upload_file is not None:
     anova_df = pd.DataFrame(anova_results).T
 
     st.write(anova_df)
-    st.write('Looking at our p-values, we can see that only hydroelectric power, wood energy, and conventional hydroelectric power are statistically significant. While our statistically significant renewable energy types do make sense when looking back at our graphs, there are also notable renewable energy types that are not present that we might expect to be.')
+    st.write('Looking at our p-values, we can see that only Hydroelectric Power, Wood energy, and Conventional Hydroelectric {ower are statistically significant. While our statistically significant renewable energy types do make sense when looking back at our graphs, there are also notable renewable energy types that are not present that we might expect to be.')
     st.write('Namely: Solar and Wind Energy. These are two renewable energy sources that we would expect to fluctuate seasonally. To answer why these values might not be statistically significant in our ANOVA, we need to discuss their use in the United States.')
     st.write('Both Solar energy and Wind Energy (alongside other forms of renewable energy in the United States) did not see widespread adoption in the United States until around 2010. When averaging with a dataset spanning from 1973 to 2023, we may not be able to see these trends easily.')
     st.write('Because of this, we will be conducting another ANOVA test from 2015 to 2023 to account for shifts in renewable energy interests. It is important to note though that doing this will shrink our sample size.')
@@ -336,10 +334,9 @@ if upload_file is not None:
 
     for source in renewable_types:
 
-
         groups = [
             group[source].values
-            for _, group in recent_monthly_data.groupby('Month')
+            for name, group in recent_monthly_data.groupby('Month')
         ]
 
         f_stat, p_val = stats.f_oneway(*groups)
@@ -355,7 +352,7 @@ if upload_file is not None:
     recent_anova_df = pd.DataFrame(recent_anova_results).T
 
     st.write(recent_anova_df)
-    st.write('With this ANOVA table, we can see that Hydroelectric power, Geothermal Energy, Solar Energy, Fuel Ethanol, Biomass Losses, Conventional Hydroelectric power, and biodiesel are now statistically significant.')
+    st.write('With this ANOVA table, we can see that Hydroelectric power, Geothermal Energy, Solar Energy, Fuel Ethanol, Biomass Losses, Conventional Hydroelectric power, and Biodiesel are now statistically significant.')
     st.write('Important Differences:')
     st.write('Solar energy is now statistically significant, meaning there is a seasonal difference. This makes sense considering that solar energy became more popular closer to the 2010s. As the Solar Energy Industries Association points out, solar costs fell to a historic low in the 2010s, making it more accessible for different sectors to begin using it more widely.')
     st.write('Wood energy is no longer statistically significant. This also makes sense considering historical patterns! According to estimates by Our World in Data, wood and other traditional biofuels in 2023 were only 6 percent of global primary energy consumption. When we compare this to the 1800s when these same resources accounted for 98 percent of global primary energy consumption, we can see why this value may have swapped in recent years.')
@@ -564,9 +561,14 @@ if upload_file is not None:
     st.write('You may consider it like this: If our model observes that higher Solar Energy consumption can be found in the Summer months, it will then predict in our model that these higher values are directly associated with Summer.')
 
     st.write('From our Random Forest model, it performed with an accuracy of 67%. This means that it was able to successfully predict the energy consumption value 67 out of 100 times based on season.')
-    st.write('Fall had the highest precision at 87%, while Spring had the lowest precision value of 53%, showing that our model was better at pretending Fall trends than Spring trends.')
+    st.write('Fall had the highest precision at 87%, while Spring had the lowest precision value of 53%, showing that our model was better at predicting Fall trends than Spring trends.')
     st.write('Winter had the highest recall at 77%, meaning it was able to identify 77 percent of its observations correctly. Spring and Summer both had the lowest recall at 57%.')
     st.write('**Conclusion:** Our Random Forest model showed an accuracy of 67%. This means that our model was able to classify 67 percent of energy consumption data points based on their season. This suggests that our model can contain information about identifying renewable energy consumption values through seasons, although it is important to ackowledge that this is not the only possiblity.')
 
     st.header('Conclusion')
-    st.write('')
+    st.write('This report sought to answer the research question: Do different types of renewable energy have seasonal patterns in their energy consumption?')
+    st.write('From our Data Analysis, Hypothesis Testing, and Machine Learning Models, **Yes**. Different types of renewable energy have seasonal patterns in their energy consumption, although this does not mean that *every* individual renewable energy source in our dataset may have a seasonal pattern.')
+    st.write('**Hypothesis Testing:** Our ANOVA results showed that from 1973 to 2023 Hydroelectric Power, Wood Energy, and Conventional Hydroelectric Power were all statistically significant, meaning energy consumption was not consistent across all 12 months. This implies that energy consumption fluctuated between different seasons. This makes sense when considering Hydroelectric Power may vary in warmer months when drought conditions and heat waves are more likely to occur. Similarly, Wood Energy may have shifts as weather patterns change and heating is less important. When looking at our ANOVA test from 2015 to 2023, Hydroelectric power, Geothermal Energy, Solar Energy, Fuel Ethanol, Biomass Losses, Conventional Hydroelectric power, and Biodiesel were all statistically significant. This extra ANOVA calculation helped factor in trends towards certain renewable energy sources, but also shrunk our dataset by removing a significant number of years.')
+    st.write('**Machine Learning:** I used Linear Regression and Random Forest for my Machine Learning Models based on the research question and dataset.')
+    st.write('Linear Regression: Our Linear Regression model showed different levels of performance for predictions based on the renewable energy type. Energy types such as Geothermal energy, Fuel Ethanol, Biomass Loss and Co-Products, and Biomass Energy all had relatively high R2 values, while Hydroelectric Power, Renewable Diesel Fuel, Other Biofuels, and Wood Energy all had relatively low or negative R2 values.')
+    st.write('Random Forest: The tested Random Forest model at 300 n_estimators and a random_state of 42 ended up having an accuracy of 67%. This means that, based on our data, our model could categorize 67 percent of renewable energy consumption values into their season (Summer, Spring, Fall, or Winter). This suggests that our model was able to predict renewable energy consumption values based on seasonal trends, which supports our earlier finding that there *are* seasonal patterns in renewable energy consumption.')
