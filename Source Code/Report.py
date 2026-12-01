@@ -57,12 +57,12 @@ if upload_file is not None:
 
     st.write('We can observe the following columns:')
     st.dataframe(df.columns)
-    st.write('It is important to note for our rows containing our types of renewable energy, all measurements from this dataset were recorded in **trillion British Thermal Units (BTUs)**. For reference, 1 BTU is 1,055.06 joules.')
+    st.write('It is important to note for our columns containing our types of renewable energy, all measurements from this dataset were recorded in **trillion British Thermal Units (BTUs)**. For reference, 1 BTU is 1,055.06 joules.')
 
     st.divider()
     st.title('Part 2: Exploratory Analysis')
     st.subheader('Part 2a: Data Cleaning')
-    st.write('As you may have observed from reviewing the row names, there is a spelling error in the "Sector" section. Commercial is mispelled as "Commerical". To keep this dataset consistent, this category will be changed to read the correct spelling, Commercial.')
+    st.write('As you may have observed from reviewing the column names, there is a spelling error in the "Sector" section. Commercial is mispelled as "Commerical". To keep this dataset consistent, this category will be changed to read the correct spelling, Commercial.')
     st.code("df['Sector'] = df['Sector'].replace('Commerical', 'Commercial')")
     df['Sector'] = df['Sector'].replace('Commerical', 'Commercial')
 
