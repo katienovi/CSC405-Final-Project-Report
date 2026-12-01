@@ -32,7 +32,7 @@ Figures/                                          # Generated figures that were 
 
 Source Code/Report.py                              # Source code for the report.
 
-Streamlit Report/Streamlit_Report.pdf              # The exported PDF for the streamlit project, titled Streamlit_Report.pdf
+Streamlit Report/Streamlit_Report.pdf              # The exported PDF for the Streamlit project, titled Streamlit_Report.pdf
     
 U.S. Renewable Energy Consumption/dataset.csv      # The Dataset for this project, in csv format.
 
