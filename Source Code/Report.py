@@ -23,7 +23,7 @@ llm = ChatGoogleGenerativeAI(model = 'gemini-3.5-flash-lite', temperature = 0.2)
 
 st.title('AI-Assisted Data Science Report -  Exploring Seasonal Patterns in Renewable Energy Consumption')
 st.write('This Data Science Report seeks to explore seasonal patterns in renewable energy consumption in the United States from 1973 to 2023.')
-
+st.write('A link to the accompanying GitHub Repository for this project can be found here: https://github.com/katienovi/CSC405-Final-Project-Report')
 
 @st.cache_data
 def load_data(file):
